@@ -948,6 +948,16 @@ tr.book-row:hover .title-link svg,
   color: #3f5382;
 }
 
+.pill-mystery {
+  background: #ebe6f4;
+  color: #544278;
+}
+
+.pill-sci-fi-fantasy {
+  background: #e2eff5;
+  color: #295c73;
+}
+
 .pill-nonfiction {
   background: #eef0e6;
   color: #5d6337;

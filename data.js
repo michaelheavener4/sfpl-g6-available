@@ -11,9 +11,11 @@ window.G6_META = {
     "Fiction": 1459,
     "Graphic novels": 271,
     "Juvenile": 4295,
+    "Mystery": 421,
     "Nonfiction": 2845,
-    "Other": 623,
+    "Other": 56,
     "Romance": 169,
+    "Sci-Fi & Fantasy": 146,
     "Spanish": 116,
     "Teen": 969
   },

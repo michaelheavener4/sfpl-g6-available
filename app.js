@@ -20,9 +20,11 @@
     "Teen",
     "Fiction",
     "Nonfiction",
+    "Mystery",
     "Graphic novels",
-    "Romance",
     "Biography",
+    "Romance",
+    "Sci-Fi & Fantasy",
     "Spanish",
     "Chinese",
     "Other",
@@ -40,30 +42,33 @@
     perPage: 100,
   };
 
-  const elements = {
-    stats: document.getElementById("stats"),
-    snapshotDate: document.getElementById("snapshot-date"),
-    search: document.getElementById("search"),
-    searchClear: document.getElementById("search-clear"),
-    collectionChips: document.getElementById("collection-chips"),
-    ddcBar: document.getElementById("ddc-bar"),
-    ddcClasses: document.getElementById("ddc-classes"),
-    ddcDivisions: document.getElementById("ddc-divisions"),
-    sort: document.getElementById("sort"),
-    perPage: document.getElementById("per-page"),
-    reset: document.getElementById("reset"),
-    share: document.getElementById("share"),
-    exportButton: document.getElementById("export"),
-    resultCount: document.getElementById("result-count"),
-    activeFilters: document.getElementById("active-filters"),
-    rows: document.getElementById("rows"),
-    empty: document.getElementById("empty"),
-    pagination: document.getElementById("pagination"),
-    tableScroll: document.querySelector(".table-scroll"),
-    aboutGenerated: document.getElementById("about-generated"),
-    toTop: document.getElementById("to-top"),
-    toast: document.getElementById("toast"),
-  };
+  const elements =
+    typeof document === "undefined"
+      ? {}
+      : {
+          stats: document.getElementById("stats"),
+          snapshotDate: document.getElementById("snapshot-date"),
+          search: document.getElementById("search"),
+          searchClear: document.getElementById("search-clear"),
+          collectionChips: document.getElementById("collection-chips"),
+          ddcBar: document.getElementById("ddc-bar"),
+          ddcClasses: document.getElementById("ddc-classes"),
+          ddcDivisions: document.getElementById("ddc-divisions"),
+          sort: document.getElementById("sort"),
+          perPage: document.getElementById("per-page"),
+          reset: document.getElementById("reset"),
+          share: document.getElementById("share"),
+          exportButton: document.getElementById("export"),
+          resultCount: document.getElementById("result-count"),
+          activeFilters: document.getElementById("active-filters"),
+          rows: document.getElementById("rows"),
+          empty: document.getElementById("empty"),
+          pagination: document.getElementById("pagination"),
+          tableScroll: document.querySelector(".table-scroll"),
+          aboutGenerated: document.getElementById("about-generated"),
+          toTop: document.getElementById("to-top"),
+          toast: document.getElementById("toast"),
+        };
 
   let books = [];
   let filtered = [];
@@ -97,6 +102,8 @@
     if (value.startsWith("SPANISH")) return "Spanish";
     if (value.startsWith("CHINESE")) return "Chinese";
     if (value.startsWith("F ")) return "Fiction";
+    if (value.startsWith("M ")) return "Mystery";
+    if (value.startsWith("SF ")) return "Sci-Fi & Fantasy";
     if (/^\d/.test(value)) return "Nonfiction";
     if (value.startsWith("B ")) return "Biography";
     return "Other";
@@ -104,6 +111,11 @@
 
   function collectionClass(collection) {
     return "pill-" + collection.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  }
+
+  function parseYear(value) {
+    const match = String(value || "").match(/\d{4}/);
+    return match ? Number(match[0]) : 0;
   }
 
   function titleSortKey(value) {
@@ -192,7 +204,7 @@
         ddcClass: ddcInfo ? ddcInfo.classCode : "",
         ddcDivision: ddcInfo ? ddcInfo.divisionCode : "",
         searchText,
-        yearNumber: Number(book.year) || 0,
+        yearNumber: parseYear(book.year),
         copiesNumber: Number(book.copies) || 0,
       };
     });
@@ -432,15 +444,18 @@
       </tr>`;
   }
 
-  function ddcGroupRowHTML(book, count, expanded) {
+  function ddcGroupRowHTML(book, pageCount, totalCount, expanded) {
     const isOther = !book.ddc;
     const key = book.ddcCode || "other";
     const label = isOther
       ? "Other call numbers"
       : `${book.ddc.code} · ${book.ddc.sectionLabel}`;
     const kicker = isOther ? "Non-Dewey" : "Dewey section";
-    const countLabel = count === 1 ? "title" : "titles";
-    return `<tr class="group-row"><th colspan="6" scope="colgroup"><button class="group-toggle" type="button" data-group-toggle="${escapeHTML(key)}" aria-expanded="${expanded}"><span class="group-caret" aria-hidden="true"></span><span class="group-kicker">${kicker}</span><span class="group-title">${escapeHTML(label)}</span><span class="group-count">${count.toLocaleString()} ${countLabel}</span></button></th></tr>`;
+    const countText =
+      pageCount < totalCount
+        ? `${pageCount.toLocaleString()} of ${totalCount.toLocaleString()} titles on this page`
+        : `${totalCount.toLocaleString()} ${totalCount === 1 ? "title" : "titles"}`;
+    return `<tr class="group-row"><th colspan="6" scope="colgroup"><button class="group-toggle" type="button" data-group-toggle="${escapeHTML(key)}" aria-expanded="${expanded}"><span class="group-caret" aria-hidden="true"></span><span class="group-kicker">${kicker}</span><span class="group-title">${escapeHTML(label)}</span><span class="group-count">${countText}</span></button></th></tr>`;
   }
 
   function renderRows() {
@@ -451,11 +466,17 @@
     const current = filtered.slice(start, end);
     const grouped = state.sort === "ddc";
     let groupCounts = null;
+    let pageGroupCounts = null;
     if (grouped) {
       groupCounts = new Map();
       filtered.forEach((book) => {
         const key = book.ddcCode || "other";
         groupCounts.set(key, (groupCounts.get(key) || 0) + 1);
+      });
+      pageGroupCounts = new Map();
+      current.forEach((book) => {
+        const key = book.ddcCode || "other";
+        pageGroupCounts.set(key, (pageGroupCounts.get(key) || 0) + 1);
       });
     }
     let lastGroup = null;
@@ -465,7 +486,12 @@
         const expanded = grouped ? state.expandedGroups.has(groupKey) : true;
         const groupRow =
           grouped && groupKey !== lastGroup
-            ? ddcGroupRowHTML(book, groupCounts.get(groupKey), expanded)
+            ? ddcGroupRowHTML(
+                book,
+                pageGroupCounts.get(groupKey),
+                groupCounts.get(groupKey),
+                expanded
+              )
             : "";
         lastGroup = groupKey;
         return groupRow + rowHTML(book, groupKey, expanded);
@@ -725,7 +751,10 @@
   }
 
   function csvCell(value) {
-    const text = String(value == null ? "" : value);
+    let text = String(value == null ? "" : value);
+    if (/^[=+\-@\t\r]/.test(text)) {
+      text = "'" + text;
+    }
     if (/[",\r\n]/.test(text)) {
       return '"' + text.replace(/"/g, '""') + '"';
     }
@@ -997,5 +1026,21 @@
     apply(false);
   }
 
-  init();
+  if (typeof globalThis !== "undefined") {
+    globalThis.G6_HELPERS = {
+      normalize,
+      escapeHTML,
+      collectionOf,
+      collectionClass,
+      parseYear,
+      ddcCodeOf,
+      ddcForCall,
+      ddcGroupRowHTML,
+      csvCell,
+    };
+  }
+
+  if (typeof document !== "undefined") {
+    init();
+  }
 })();

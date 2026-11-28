@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import csv
 import html
+import http.client
 import http.cookiejar
 import json
 import re
@@ -100,7 +101,12 @@ class Client:
                     time.sleep(min(30, 2 ** attempt))
                     continue
                 raise
-            except (urllib.error.URLError, TimeoutError) as exc:
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                http.client.HTTPException,
+                OSError,
+            ) as exc:
                 last = exc
                 time.sleep(min(30, 2 ** attempt))
         raise RuntimeError(f"request failed after {tries} tries: {last}")
@@ -202,6 +208,9 @@ def parse_browse_page(page: str):
                 "subs": [],
                 "inline_title": inline_title,
                 "inline_media": media_m.group(1) if media_m else None,
+                "inline_year": re.sub(r"<[^>]+>", "", year_m.group(1)).strip()
+                if year_m
+                else "",
             }
             groups.append(group)
         else:
@@ -280,7 +289,7 @@ def dedupe_book_rows(groups: list[dict]) -> list[dict]:
                 {
                     "title": group["inline_title"],
                     "media": group.get("inline_media") or "BOOK",
-                    "year": "",
+                    "year": group.get("inline_year") or "",
                 }
             ]
         for sub in subs:
@@ -429,8 +438,6 @@ def title_match_score(legacy_title: str, candidate_title: str) -> float:
 def pick_metadata(candidates: list[dict] | None, legacy_title: str):
     if not candidates:
         return None
-    if len(candidates) == 1:
-        return candidates[0]
     best = max(
         candidates,
         key=lambda rec: title_match_score(legacy_title, rec["title"]),

@@ -30,6 +30,10 @@ def collection_of(call: str) -> str:
         return "Chinese"
     if c.startswith("F "):
         return "Fiction"
+    if c.startswith("M "):
+        return "Mystery"
+    if c.startswith("SF "):
+        return "Sci-Fi & Fantasy"
     if c[:1].isdigit():
         return "Nonfiction"
     if c.startswith("B "):
@@ -55,6 +59,11 @@ def main() -> int:
         default=str(ROOT / "data.js"),
         help="output JavaScript file (default: data.js next to this script)",
     )
+    parser.add_argument(
+        "--generated",
+        default=date.today().isoformat(),
+        help="snapshot date in YYYY-MM-DD format (default: today)",
+    )
     args = parser.parse_args()
 
     rows = []
@@ -77,7 +86,7 @@ def main() -> int:
     meta = {
         "branch": "Golden Gate Valley",
         "branchCode": "G6",
-        "generated": date.today().isoformat(),
+        "generated": args.generated,
         "total": len(rows),
         "uniqueCalls": len({norm_call(r["call"]) for r in rows}),
         "withAuthor": sum(bool(r["author"]) for r in rows),
